@@ -1,0 +1,33 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Node 语法检查
+        run: |
+          for f in main.js preload.js renderer/app.js renderer/settings.js; do
+            echo "check $f"
+            node --check "$f"
+          done
+
+      - name: JSON 校验
+        run: |
+          python3 -c "import json; [json.load(open(f, encoding='utf-8-sig')) for f in ('package.json','config.default.json')]; print('json ok')"
+
+      - name: 禁止提交素材与发布包
+        run: |
+          bad=$(git ls-files | grep -E '(^renderer/assets/|\.(webm|wav|skel|atlas|zip)$)' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::本仓库不接收素材文件与发布包（素材版权归米哈游）："
+            echo "$bad"
+            exit 1
+          fi
+          echo "no assets"

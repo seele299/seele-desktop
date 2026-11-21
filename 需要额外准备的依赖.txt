@@ -1,0 +1,96 @@
+希儿桌宠 - 额外依赖说明
+========================================
+
+桌宠本体已经内置 Electron、PixiJS、pixi-spine 和全部模型/语音/动作资源，
+不需要安装 Node.js、npm、Python 或 Electron。
+
+以下仅在使用 AI 对话、语音、屏幕识别等功能时需要，按需准备：
+
+一、AstrBot（必需，仅 AI 功能需要）
+  https://astrbot.app/
+  https://github.com/AstrBotDevs/AstrBot
+
+  安装并启动 AstrBot 后，手动复制：
+  astrbot_plugin\astrbot_plugin_seele_desktop.zip
+  解压后复制到 <AstrBot数据目录>\plugins\，然后重启 AstrBot。
+
+二、TTS（可选，语音回复）
+  AstrBot 当前使用的任意 TTS Provider 都可以；
+  GPT-SoVITS 只是其中一种可选方案：
+  https://github.com/RVC-Boss/GPT-SoVITS
+  https://github.com/Zhalslar/astrbot_plugin_GPT_SoVITS
+  如果使用 GPT-SoVITS，需要自行准备希儿语音模型；API 默认端口 9880。
+  如果使用其他 TTS 插件，请在对应插件中完成配置。
+
+三、SVC（可选，音色转换）
+  当前桌宠内置 SVC 检测按 astrbot_plugin_rvc_svc 的配置读取：
+  https://github.com/CCYellowStar2/astrbot_plugin_rvc_svc
+  SVC 后端默认端口以插件配置为准；本桌宠不包含模型和 API。
+  使用其他 SVC 插件时，需要提供兼容的 svc_base_url / auto_svc_model 配置，
+  或等待后续通用 SVC 适配。
+
+四、AstrBot 内置 STT Provider（可选，语音输入转文字）
+  在 AstrBot 的 Provider 设置中配置 Whisper、SenseVoice、MiMo 等
+  SPEECH_TO_TEXT Provider。没有配置时，桌宠语音输入会提示不可用。
+
+五、主动识屏 / 主动录屏 / 天气（可选）
+  桌宠本体已内置屏幕截取、主动识屏调度和主动录屏。
+  如果 AstrBot 已安装 astrbot_plugin_screen_companion，桌宠会自动关闭自己的主动识屏，
+  改用 AstrBot 侧；没有安装也能使用桌宠内置主动识屏。
+  当前主动识屏、主动录屏都默认关闭，需要在桌宠设置和 AstrBot 插件中按需开启。
+  天气来源不绑定特定插件：陪伴面板、private_companion 或其他提供天气上下文的插件都可以。
+  主动录屏分析需要用户自行配置视频模型 API、inbox、ffmpeg/ffprobe 和记忆 Provider。
+  详细说明见 README 的「主动录屏与记忆」一节。
+
+六、SnowLuma / OneBot
+  SnowLuma 已停止维护，后续可使用其他 OneBot 实现。
+  本桌宠插件会按 AstrBot 平台和 sync_umo_map 自动识别当前会话。
+
+注意：
+- 本包不包含任何 API Key、AstrBot 数据库、聊天记录或用户数据。
+- AstrBot、GPT-SoVITS、RVC/SVC 的模型和依赖需自行安装。
+- 详细步骤见 README.md。
+
+
+七、主动录屏所需的 ffmpeg / ffprobe（可选）
+  仅主动录屏视频分析需要；不开启主动录屏时可以不安装。
+  本包不内置 ffmpeg。
+  需要用户自行下载并在 AstrBot 的 seele 插件配置中填写：
+    proactive_video_ffmpeg_path
+    proactive_video_ffprobe_path
+  没有配置 ffmpeg 时，只能处理不需要转码且未超过大小上限的 MP4。
+  视频模型 API Key、模型名、inbox 和记忆 Provider 同样由用户自行配置。
+
+八、安装位置汇总
+  - 桌宠本体：任意解压目录，双击 seele_desktop.exe。
+  - 本体 Pixi 依赖（仅当提示 Spine 模型加载失败）：
+      进入 <解压目录>\resources\app
+      安装 Node.js LTS 后执行：
+      npm install pixi.js@7.4.3 pixi-spine@4.0.6
+      生成 <解压目录>\resources\app\node_modules\ 后重启。
+  - AstrBot 插件安装目标：
+      <AstrBot数据目录>\plugins\astrbot_plugin_seele_desktop\
+      手动安装：解压 astrbot_plugin\astrbot_plugin_seele_desktop.zip 后复制到上述目录
+  - 插件 Python 依赖：
+      在 AstrBot 的 Python 环境执行 pip install -r <上述插件目录>\requirements.txt
+  - GPT-SoVITS、RVC/SVC、screen_companion 等可选插件：
+      同样放入 <AstrBot数据目录>\plugins\，后端服务单独安装和启动。
+  - API Key、模型地址、视频模型和记忆 Provider：
+      全部在 AstrBot WebUI 或对应插件配置中填写，不写入桌宠目录。
+
+
+九、aiohttp / openai 补装说明
+  aiohttp 和 openai 是本插件的 Python 依赖；主动录屏视频分析需要 openai。
+  通过 AstrBot WebUI 插件管理安装时，部分版本会自动安装；
+  本包只提供手动安装，需要手动补装。
+
+  Windows 虚拟环境示例：
+    <AstrBot目录>\venv\Scripts\python.exe -m pip install aiohttp openai
+    或 .venv 目录
+  Docker 示例：
+    docker exec -it <AstrBot容器名> python -m pip install aiohttp openai
+  验证：
+    <上述Python> -c "import aiohttp, openai; print(aiohttp.__version__, openai.__version__)"
+
+  如果仍提示 aiohttp 缺失，先确认 AstrBot 实际启动时使用的是哪个 Python 解释器，
+  不要只给系统 Python 安装。

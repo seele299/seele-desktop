@@ -1,0 +1,38 @@
+希儿桌宠 - 第三方组件说明
+========================================
+
+本桌宠使用了以下开源/第三方组件，相关版权和许可归各自作者所有：
+
+Electron
+  https://www.electronjs.org/
+  许可证文件：LICENSE、LICENSES.chromium.html（随 Electron 运行时附带）
+
+PixiJS 7
+  https://pixijs.com/
+  MIT License
+  运行时文件：resources\app\renderer\vendor\pixi.js
+
+pixi-spine / Spine Runtime
+  https://github.com/pixijs/pixi-spine
+  https://esotericsoftware.com/spine-runtimes
+  Spine Runtime License（见 pixi-spine 的 SPINE-LICENSE）
+  运行时文件：resources\app\renderer\vendor\pixi-spine.js
+
+AstrBot 及其插件
+  https://github.com/AstrBotDevs/AstrBot
+  本包只包含桌宠桥接插件 astrbot_plugin_seele_desktop。
+  AstrBot 本体需另行安装；可选插件项目名为：
+  astrbot_plugin_GPT_SoVITS、astrbot_plugin_rvc_svc、
+  astrbot_plugin_screen_companion、astrbot_plugin_private_companion。
+
+FFmpeg（Electron 内置的多媒体组件）
+  https://ffmpeg.org/
+  许可证文件随 Electron 运行时附带。
+
+DeepSeek Harness（DSH）
+  用于开发、调试与文档整理；不随本包分发运行时代码。
+
+说明：
+- 本包不包含任何第三方 API Key。
+- 本包不包含 AstrBot 数据库、聊天记录或用户数据。
+- 角色与语音素材版权归米哈游；序列帧/音频素材来源见 README。

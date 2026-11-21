@@ -1,0 +1,82 @@
+html,
+body.settings-page {
+  background: #171120;
+  color: var(--ink);
+}
+
+body.settings-page {
+  overflow: hidden;
+}
+
+body.settings-page #settings {
+  position: absolute;
+  inset: 8px;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+body.settings-page #settings-drag {
+  cursor: grab;
+}
+
+body.settings-page #settings-drag:active {
+  cursor: grabbing;
+}
+
+.settings-toast {
+  position: fixed;
+  left: 24px;
+  right: 24px;
+  bottom: 20px;
+  z-index: 50;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(30, 24, 48, 0.97);
+  color: var(--ink);
+  font-size: 12px;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+
+.size-preview {
+  margin: 8px 0 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(8, 6, 16, 0.35);
+}
+
+.size-preview-stage {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: 230px;
+  max-height: 360px;
+  overflow: hidden;
+  border-radius: 8px;
+  background:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.03) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.03) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.03) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.03) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+
+#pet-size-preview {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 340px;
+  height: auto;
+  object-fit: contain;
+  transition: height 90ms linear;
+}
+
+.size-preview-label {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}

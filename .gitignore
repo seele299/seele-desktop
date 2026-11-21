@@ -1,0 +1,23 @@
+# 素材不随仓库分发（版权归米哈游，分发见发布包）
+renderer/assets/
+
+# 运行时数据
+appdata/
+screenshots/
+
+# 构建与临时产物
+node_modules/
+__pycache__/
+*.pyc
+*.zip
+*.webm
+*.db
+*.bak
+*.bak-*
+
+# 系统与编辑器
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/

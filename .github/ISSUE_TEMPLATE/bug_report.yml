@@ -1,0 +1,76 @@
+name: Bug 报告（桌宠本体）
+description: 启动、显示、动作、气泡、截屏/录屏、设置窗口等本体功能异常
+title: "[Bug] "
+labels: ["bug", "本体"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请先确认：
+        1. 已阅读 README 的「常见问题」与 `受限目录运行说明.txt`；
+        2. 用的是 **从 Releases 下载的完整包**，没有把 `seele_desktop.exe` 单独拖出文件夹；
+        3. 试过退出后重启，或删除 `appdata\config.json` 复现（会重置设置）。
+  - type: input
+    id: version
+    attributes:
+      label: 桌宠版本
+      description: Release 标题中的版本号，或 `resources\app\package.json` 的 version
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: sha
+    attributes:
+      label: 包 SHA-256（前 12 位，可选）
+      description: 便于确认你用的是哪一版包。解压目录内执行 `certutil -hashfile 包名.zip SHA256`；不确定可留空
+      placeholder: "A8568A661B45"
+  - type: dropdown
+    id: os
+    attributes:
+      label: 操作系统
+      options:
+        - Windows 11
+        - Windows 10
+        - 其他（请在描述中注明）
+    validations:
+      required: true
+  - type: dropdown
+    id: astrbot
+    attributes:
+      label: 是否安装 AstrBot 插件
+      description: 未安装时桌宠只有本地动作与语音，不涉及对话链路
+      options:
+        - 未安装（纯桌宠）
+        - 已安装 seele_desktop 插件
+        - 不确定
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 问题描述
+      description: 期望发生什么、实际发生了什么
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 双击 seele_desktop.exe
+        2. 点击 ⚙ 打开设置窗口
+        3. 把「桌宠大小」拖到 0.5 并保存
+        4. 角色位置偏移
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: runtime.log（最后 50 行）
+      description: 路径 `<解压目录>\appdata\logs\runtime.log`。分享前请检查是否含隐私内容（见 `运行日志隐私说明.txt`）。
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: 截图或录屏（可选）
+      description: 直接拖入图片即可；涉及隐私的部分请打码

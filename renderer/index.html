@@ -1,0 +1,170 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data: file:; media-src 'self' data: blob: file:; style-src 'self' 'unsafe-inline'; script-src 'self' file: 'unsafe-eval'; worker-src 'self' blob:; connect-src 'self' file: data: ws: wss:;"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>希儿桌宠</title>
+    <link rel="stylesheet" href="./style.css?v=uiscale1" />
+  </head>
+  <body>
+    <div id="app">
+      <div id="bubble" class="ui hidden">
+        <img id="reply-image" alt="" class="hidden" />
+        <div id="bubble-text"></div>
+      </div>
+
+      <canvas id="stage"></canvas>
+      <video id="frame-action" muted playsinline preload="auto" class="hidden"></video>
+
+      <div id="fallback" class="hidden">
+        <img id="fallback-image" alt="希儿" />
+        <div>Spine 模型加载失败<br /><small>请查看启动日志或运行 prepare</small></div>
+      </div>
+
+      <div id="toolbar" class="ui">
+        <button id="btn-chat" type="button" title="文字聊天 (Ctrl+Shift+O)">💬</button>
+        <button id="btn-screen" type="button" title="看看屏幕 (Ctrl+Shift+S)">📷</button>
+        <button id="btn-record" type="button" title="录制10秒屏幕">⏺</button>
+        <button id="btn-variant" type="button" title="切换形态">✨</button>
+        <button id="btn-settings" type="button" title="设置">⚙</button>
+        <button id="btn-hide" type="button" title="隐藏 (Ctrl+Shift+H)">–</button>
+      </div>
+
+      <section id="chat" class="ui hidden">
+        <div id="log" aria-live="polite"></div>
+        <div id="composer">
+          <textarea
+            id="input"
+            rows="1"
+            maxlength="2000"
+            placeholder="和希儿说点什么…"
+          ></textarea>
+          <button id="voice-button" type="button" class="hidden">按住以语音对话</button>
+          <button id="btn-voice-toggle" type="button" title="切换语音对话">🎙</button>
+          <button id="send" type="button">发送</button>
+        </div>
+        <div id="chat-hint">Enter 发送 · Shift+Enter 换行 · Esc 收起</div>
+      </section>
+
+      <section id="settings" class="ui hidden">
+        <h1>桌宠连接</h1>
+        <div id="settings-drag" title="按住拖动桌宠位置">⠿ 按住这里拖动桌宠位置</div>
+        <div id="hud" class="settings-status">
+          <button id="status" type="button" title="连接状态">
+            <span id="dot"></span><span id="status-text">连接中</span>
+          </button>
+          <div id="variant-label">形态 1</div>
+        </div>
+        <label class="check connect-switch">
+          <input id="cfg-connect" type="checkbox" />
+          <span>连接 AstrBot</span>
+          <span id="cfg-connect-state">已连接</span>
+        </label>
+        <p class="note">
+          关闭后会立即断开当前连接，并停止自动重连；下次启动也会保持断开，直到重新打开此开关。
+        </p>
+        <label>桥接地址<input id="cfg-url" type="text" spellcheck="false" /></label>
+        <label>认证令牌<input id="cfg-token" type="password" spellcheck="false" /></label>
+        <label>客户端 ID<input id="cfg-client" type="text" spellcheck="false" /></label>
+        <label>称呼<input id="cfg-user" type="text" spellcheck="false" /></label>
+        <label class="check"><input id="cfg-screen-feed" type="checkbox" /> 主动识屏（未安装 astrbot_plugin_screen_companion 时由桌宠识别）</label>
+        <p id="screen-feed-note" class="note">连接 AstrBot 后生效；未检测到 astrbot_plugin_screen_companion 时由桌宠自行定时识屏。</p>
+        <label>主动识屏间隔（分钟）<input id="cfg-screen-interval" type="number" min="1" max="60" step="1" /></label>
+        <label class="check"><input id="cfg-click-through" type="checkbox" /> 鼠标穿透（开启后完全不响应鼠标）</label>
+        <label class="check"><input id="cfg-gaze-follow" type="checkbox" /> 鼠标视线跟随</label>
+        <label>生日（M-D，可选）<input id="cfg-birthday" type="text" placeholder="例如 10-18" spellcheck="false" /></label>
+        <label>动作速度 <output id="cfg-animation-value">0.5</output><input id="cfg-animation-speed" type="range" min="0.1" max="2" step="0.05" /></label>
+        <label>视线幅度 <output id="cfg-gaze-value">1.2</output><input id="cfg-gaze-strength" type="range" min="0.2" max="1.5" step="0.1" /></label>
+        <label>桌宠大小 <output id="cfg-pet-scale-value">1</output><input id="cfg-pet-scale" type="range" min="0.4" max="0.6" step="0.05" /></label>
+        <p class="note">窗口会随桌宠大小自动调整，并为动作帧和左侧按钮留出空间。</p>
+        <label>闲时最短（秒）<input id="cfg-idle-min" type="number" min="5" max="3600" step="1" /></label>
+        <label>闲时最长（秒）<input id="cfg-idle-max" type="number" min="5" max="3600" step="1" /></label>
+        <label>音量<input id="cfg-volume" type="range" min="0" max="1" step="0.05" /></label>
+        <label class="check">
+          <input id="cfg-use-tts" type="checkbox" />
+          使用 AstrBot TTS 语音
+          <span id="tts-state" class="cap-state">检测中</span>
+        </label>
+        <label class="check">
+          <input id="cfg-use-svc" type="checkbox" />
+          使用 SVC 音色转换
+          <span id="svc-state" class="cap-state">检测中</span>
+        </label>
+        <p class="note">连接 AstrBot 后自动识别 TTS/SVC 插件；未检测到时会禁用对应选项。</p>
+        <p class="note">
+          令牌要和 AstrBot 里 <code>seele_desktop</code> 平台的 token 一致。默认端口 9080。
+        </p>
+        <div class="row">
+          <button id="cfg-save" type="button">保存设置</button>
+          <button id="cfg-close" type="button" class="ghost">关闭</button>
+        </div>
+        <button id="cfg-quit" type="button" class="danger">退出桌宠</button>
+      </section>
+
+      <div id="toast" class="hidden"></div>
+    </div>
+
+    <script src="./vendor/pixi.js"></script>
+    <script src="./vendor/pixi-spine.js"></script>
+    <script src="./app.js?v=framesequence25"></script>
+  </body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

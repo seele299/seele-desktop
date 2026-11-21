@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>桌宠设置</title>
+    <link rel="stylesheet" href="./style.css?v=settings1" />
+    <link rel="stylesheet" href="./settings.css?v=settings4" />
+  </head>
+  <body class="settings-page">
+    <section id="settings">
+      <h1>桌宠设置</h1>
+      <div id="settings-drag" title="按住拖动桌宠位置">⠿ 按住这里拖动桌宠位置</div>
+      <div id="hud" class="settings-status">
+        <button id="status" type="button" title="连接状态">
+          <span id="dot"></span><span id="status-text">等待连接</span>
+        </button>
+        <div id="variant-label">形态 1</div>
+      </div>
+      <label class="check connect-switch">
+        <input id="cfg-connect" type="checkbox" />
+        <span>连接 AstrBot</span>
+        <span id="cfg-connect-state">已断开</span>
+      </label>
+      <p class="note">
+        关闭后会立即断开当前连接，并停止自动重连；下次启动也会保持断开，直到重新打开此开关。
+      </p>
+      <label>桥接地址<input id="cfg-url" type="text" spellcheck="false" /></label>
+      <label>认证令牌<input id="cfg-token" type="password" spellcheck="false" /></label>
+      <label>客户端 ID<input id="cfg-client" type="text" spellcheck="false" /></label>
+      <label>称呼<input id="cfg-user" type="text" spellcheck="false" /></label>
+      <label class="check"><input id="cfg-screen-feed" type="checkbox" /> 主动识屏（未安装 astrbot_plugin_screen_companion 时由桌宠识别）</label>
+      <p id="screen-feed-note" class="note">连接 AstrBot 后生效；未检测到 astrbot_plugin_screen_companion 时由桌宠自行定时识屏。</p>
+      <label>主动识屏间隔（分钟）<input id="cfg-screen-interval" type="number" min="1" max="60" step="1" /></label>
+      <label class="check"><input id="cfg-proactive-record" type="checkbox" /> 主动录屏（默认关闭）</label>
+      <p class="note">录屏为本地临时文件；开启后按独立间隔录制，未接入记忆前不会自动分析。</p>
+      <label>主动录屏间隔（分钟）<input id="cfg-record-interval" type="number" min="1" max="60" step="1" /></label>
+      <label>录屏时长（秒）<input id="cfg-record-duration" type="number" min="1" max="20" step="1" /></label>
+      <label>录屏分辨率
+        <select id="cfg-record-resolution">
+          <option value="680">680p</option>
+          <option value="720">720p</option>
+          <option value="1080">1080p</option>
+        </select>
+      </label>
+      <label>录屏帧率
+        <select id="cfg-record-fps">
+          <option value="15">15</option>
+          <option value="30">30</option>
+          <option value="60">60</option>
+        </select>
+      </label>
+      <label class="check"><input id="cfg-record-audio" type="checkbox" /> 录屏包含系统音频（默认关闭）</label>
+      <label>本地临时录像保留数量<input id="cfg-record-limit" type="number" min="1" max="100" step="1" /></label>
+      <label>主动录像 inbox 目录（留空则本地保存）<input id="cfg-proactive-inbox" type="text" spellcheck="false" placeholder="例如 D:\bot\...\data\seele_record_inbox" /></label>
+      <label class="check"><input id="cfg-asr-autostart" type="checkbox" /> 启动时自动拉起本地 ASR 服务（默认关闭）</label>
+      <p class="note">仅影响本地 STT；不填写路径、不开启时不会启动任何服务。</p>
+      <label>ASR 服务脚本<input id="cfg-asr-script" type="text" spellcheck="false" placeholder="例如 D:\asr\server.py" /></label>
+      <label>ASR Python 解释器<input id="cfg-asr-python" type="text" spellcheck="false" placeholder="例如 D:\asr\venv\Scripts\python.exe" /></label>
+      <label>ASR 模型目录<input id="cfg-asr-model" type="text" spellcheck="false" placeholder="模型目录" /></label>
+      <label>ASR ffmpeg 路径（可选）<input id="cfg-asr-ffmpeg" type="text" spellcheck="false" placeholder="留空使用 PATH" /></label>
+      <label>ASR 端口<input id="cfg-asr-port" type="number" min="1" max="65535" step="1" /></label>
+      <label>ASR 线程数<input id="cfg-asr-threads" type="number" min="1" max="64" step="1" /></label>
+      <label class="check"><input id="cfg-click-through" type="checkbox" /> 鼠标穿透（开启后完全不响应鼠标）</label>
+      <label class="check"><input id="cfg-gaze-follow" type="checkbox" /> 鼠标视线跟随</label>
+      <label>生日（M-D，可选）<input id="cfg-birthday" type="text" placeholder="例如 10-18" spellcheck="false" /></label>
+      <label>动作速度 <output id="cfg-animation-value">0.5</output><input id="cfg-animation-speed" type="range" min="0.1" max="2" step="0.05" /></label>
+      <label>视线幅度 <output id="cfg-gaze-value">1.2</output><input id="cfg-gaze-strength" type="range" min="0.2" max="1.5" step="0.1" /></label>
+      <label>桌宠大小 <output id="cfg-pet-scale-value">0.6</output><input id="cfg-pet-scale" type="range" min="0.4" max="0.6" step="0.05" /></label>
+      <p class="note">窗口会随桌宠大小自动调整，并保持模型比例。拖动时只预览，保存后才真正应用。</p>
+      <div class="size-preview">
+        <div class="size-preview-stage">
+          <img id="pet-size-preview" src="./assets/preview-pet.png" alt="桌宠大小预览" />
+        </div>
+        <div id="pet-size-preview-label" class="size-preview-label">保存后约 337px 高</div>
+      </div>
+      <label>闲时最短（秒）<input id="cfg-idle-min" type="number" min="5" max="3600" step="1" /></label>
+      <label>闲时最长（秒）<input id="cfg-idle-max" type="number" min="5" max="3600" step="1" /></label>
+      <label>音量<input id="cfg-volume" type="range" min="0" max="1" step="0.05" /></label>
+      <label class="check">
+        <input id="cfg-use-tts" type="checkbox" />
+        使用 AstrBot TTS 语音
+        <span id="tts-state" class="cap-state">检测中</span>
+      </label>
+      <label class="check">
+        <input id="cfg-use-svc" type="checkbox" />
+        使用 SVC 音色转换
+        <span id="svc-state" class="cap-state">检测中</span>
+      </label>
+      <p class="note">连接 AstrBot 后自动识别 TTS/SVC 插件；未检测到时会禁用对应选项。</p>
+      <p class="note">
+        令牌要和 AstrBot 里 <code>seele_desktop</code> 平台的 token 一致。默认端口 9080。
+      </p>
+      <div class="row">
+        <button id="cfg-save" type="button">保存设置</button>
+        <button id="cfg-close" type="button" class="ghost">关闭</button>
+      </div>
+      <button id="cfg-quit" type="button" class="danger">退出桌宠</button>
+      <div id="settings-toast" class="settings-toast hidden"></div>
+    </section>
+    <script src="./settings.js?v=settings10"></script>
+  </body>
+</html>
+
+
+
+

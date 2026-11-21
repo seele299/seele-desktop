@@ -1,0 +1,33 @@
+希儿桌宠 1.0 受限目录运行说明
+================================
+
+本程序是便携版，配置、日志、截图和 Chromium 缓存都会写入解压目录下的 appdata。
+
+请不要把程序解压到以下位置：
+- C:\Program Files
+- C:\Program Files (x86)
+- C:\Windows
+- 只读目录、网络共享、部分同步盘目录
+- 被安全软件限制写入的目录
+
+推荐位置：
+- <你的可写目录>\SeeleDesktop
+- C:\Users\<用户名>\Desktop\SeeleDesktop
+- 其他当前用户可以读写的普通文件夹
+
+如果启动时报：
+  platform_channel.cc ... 拒绝访问 (0x5)
+或 appdata 下没有生成 config.json / logs / electron：
+
+1. 关闭桌宠。
+2. 把整个文件夹移动到用户可写目录。
+3. 确认 appdata 文件夹可以新建文件。
+4. 重新运行 seele_desktop.exe。
+
+Windows SmartScreen 提示未知发布者时，请确认文件来源后选择“更多信息 -> 仍要运行”。
+如果程序来自压缩包，必要时右键压缩包/解压目录解除锁定。
+
+运行日志：
+  appdata\logs\runtime.log
+
+如果日志也无法生成，说明当前目录连基础写入权限都没有，应先更换解压位置。

@@ -1,0 +1,7 @@
+{
+  "name": "seele-spine-pet",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Seele Vollerei desktop pet",
+  "main": "main.js"
+}
