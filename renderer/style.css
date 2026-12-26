@@ -136,7 +136,7 @@ body {
 
 #bubble {
   position: absolute;
-  top: calc(42px * var(--ui-scale));
+  bottom: calc(60px * var(--ui-scale));
   left: calc(14px * var(--ui-scale));
   right: calc(14px * var(--ui-scale));
   z-index: 15;

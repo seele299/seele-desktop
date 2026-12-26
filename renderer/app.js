@@ -7,8 +7,7 @@
   const canvas = $("stage");
   const frameAction = $("frame-action");
   const bubble = $("bubble");
-  // 固定气泡的垂直位置；高度由 --ui-scale 跟随桌宠大小。
-  bubble.style.top = "calc(42px * var(--ui-scale))";
+  // 气泡垂直位置在 fitSpine 中按角色头顶动态计算，避免消息区留白把气泡与角色拉开。
   const bubbleText = $("bubble-text");
   const replyImage = $("reply-image");
   const logEl = $("log");
@@ -127,7 +126,8 @@
   let walkMotion = null;
   let actionSequence = null;
   let boxSwitchTimer = null;
-  let returnPollTimer = null;
+  let returnGuardTimer = null;
+  const RETURN_GUARD_MS = 3000;
   let frameFadeTimer = null;
   let frameFadeRaf = null;
   let randomActionTimer = null;
@@ -179,6 +179,72 @@
   const clickAudio = new Audio();
   clickAudio.preload = "auto";
   let voices = [];
+
+  // 连续抽中降权：每个池只跟踪“上一轮成功播放项 + 连续次数”。
+  // 第1次=原权重，第2次=原权重×5%，第3次=0；换其他项成功后旧项清零。
+  // 计数在动作成功播放完成且无继续位移时提交（finalizeFrameAction）。
+  const DECAY_SECOND = 0.05;
+  // 降权计数按形态隔离：每个形态各自维护独立计数，切换形态互不影响。
+  const decayState = {
+    action: Object.create(null),
+    mixed: Object.create(null),
+    bound: Object.create(null),
+    special: Object.create(null),
+  };
+  let pendingSelection = null;
+  let pendingVoicePoolId = null;
+
+  function decayPool(id, form = variantIndex + 1) {
+    const formKey = String(form);
+    if (id === "action" || id === "mixed" || id === "special_confused") {
+      const map = id === "special_confused" ? decayState.special : decayState[id];
+      if (!map[formKey]) map[formKey] = { last: null, count: 0 };
+      return map[formKey];
+    }
+    const key = formKey + ":" + String(id).slice(6);
+    if (!decayState.bound[key])
+      decayState.bound[key] = { last: null, count: 0 };
+    return decayState.bound[key];
+  }
+
+  function decayWeight(pool, key, base) {
+    if (pool.last === key && pool.count > 0) {
+      if (pool.count >= 2) return 0;
+      return base * DECAY_SECOND;
+    }
+    return base;
+  }
+
+  function decayCommit(pool, key, resetOnSecond = false) {
+    if (!key) return;
+    if (pool.last === key) pool.count += 1;
+    else {
+      pool.last = key;
+      pool.count = 1;
+    }
+    // 单条池专用：连续第2次后清零计数，避免第3次降为0导致唯一语音静音，
+    // 也避免计数无限累积（将来加第二条时能立即按正常降权规则运行）。
+    if (resetOnSecond && pool.count >= 2) {
+      pool.last = null;
+      pool.count = 0;
+    }
+  }
+
+  function commitPendingSelection() {
+    if (!pendingSelection) return;
+    const sel = pendingSelection;
+    pendingSelection = null;
+    const form = sel.form || variantIndex + 1;
+    decayCommit(decayPool("action", form), sel.actionKey);
+    if (sel.voiceKey && sel.voicePoolId) {
+      decayCommit(decayPool(sel.voicePoolId, form), sel.voiceKey);
+    }
+  }
+
+  function clearPendingSelection() {
+    pendingSelection = null;
+    pendingVoicePoolId = null;
+  }
 
   const VARIANT_COUNT = 4;
   const PET_BASE_HEIGHT = 560;
@@ -320,7 +386,13 @@
       if (filtered.length) keys = filtered;
     }
     if (!keys.length) return null;
-    return keys[Math.floor(Math.random() * keys.length)];
+    const pool = decayPool("action");
+    const entries = keys.map((key) => ({
+      key,
+      weight: decayWeight(pool, key, 1),
+    }));
+    const picked = weightedPickGeneric(entries);
+    return picked ? picked.key : null;
   }
 
   function uid() {
@@ -904,15 +976,24 @@
     return voice.category === "always";
   }
 
-  function weightedPick(entries) {
+  // 按 weight 字段抽条目（返回条目本身）；若全部权重为 0，则强制播放被降权项。
+  function weightedPickGeneric(entries) {
+    if (!entries.length) return null;
     const total = entries.reduce((sum, entry) => sum + entry.weight, 0);
-    if (total <= 0) return null;
+    if (total <= 0) {
+      const forced = entries.find((entry) => entry.weight === 0);
+      return forced || entries[Math.floor(Math.random() * entries.length)];
+    }
     let value = Math.random() * total;
     for (const entry of entries) {
       value -= entry.weight;
-      if (value <= 0) return entry.voice;
+      if (value <= 0) return entry;
     }
-    return entries[entries.length - 1]?.voice || null;
+    return entries[entries.length - 1];
+  }
+
+  function weightedPick(entries) {
+    return weightedPickGeneric(entries)?.voice || null;
   }
 
   function pickVoiceForAction(actionKey, mode) {
@@ -925,7 +1006,16 @@
         voice.action === actionKey,
     );
     if (bound.length) {
-      return bound[Math.floor(Math.random() * bound.length)];
+      const pool = decayPool("bound:" + actionKey);
+      const picked = weightedPickGeneric(
+        bound.map((voice) => ({
+          voice,
+          key: voice.file,
+          weight: decayWeight(pool, voice.file, 1),
+        })),
+      );
+      pendingVoicePoolId = "bound:" + actionKey;
+      return picked ? picked.voice : null;
     }
 
     const ctx = dateContext();
@@ -935,20 +1025,30 @@
         voice.category !== "action" &&
         isVoiceEligible(voice, mode, ctx),
     );
-    if (!pool.length) return null;
-    return weightedPick(
-      pool.map((voice) => ({
-        voice,
-        weight:
+    if (!pool.length) {
+      pendingVoicePoolId = null;
+      return null;
+    }
+    const decay = decayPool("mixed");
+    const picked = weightedPickGeneric(
+      pool.map((voice) => {
+        const base =
           voice.category === "click"
             ? 3
             : voice.category === "rest"
               ? Math.max(0.05, Number(voice.chance) || 0.35)
               : voice.category === "weather"
                 ? Math.max(1, Math.min(5, Number(cfg.weatherVoiceBoost) || 2))
-                : 1,
-      })),
+                : 1;
+        return {
+          voice,
+          key: voice.file,
+          weight: decayWeight(decay, voice.file, base),
+        };
+      }),
     );
+    pendingVoicePoolId = "mixed";
+    return picked ? picked.voice : null;
   }
 
   async function playClickVoice(voice, interrupt = true) {
@@ -964,6 +1064,43 @@
       console.warn("click voice failed", error);
       return false;
     }
+  }
+
+  // 特殊疑惑语音：仅由拖动触发，按连续降权抽取当前形态的一条 special_confused 语音。
+  // 不显示气泡，不进入普通语音池；生命周期跟随特殊疑惑动作（停止时一并静音）。
+  // 降权按形态隔离：第1次原权重、第2次×5%、第3次为0由其他条顶上；
+  // 若该形态只有1条，则在第2次播放提交后清零，保证唯一语音始终可播。
+  function pickSpecialConfusedVoice() {
+    const pool = voices.filter(
+      (voice) =>
+        voice.form === variantIndex + 1 &&
+        voice.category === "special_confused",
+    );
+    if (!pool.length) return null;
+    const decay = decayPool("special_confused");
+    return weightedPickGeneric(
+      pool.map((voice) => ({
+        voice,
+        weight: decayWeight(decay, voice.file, 1),
+      })),
+    );
+  }
+
+  async function playSpecialConfusedVoice() {
+    const voice = pickSpecialConfusedVoice();
+    if (!voice) return false;
+    const played = await playClickVoice(voice, true);
+    if (played) {
+      // 循环动画无自然完成点：播放成功即提交计数。
+      // 单条池开启"第2次后清零"，多条池按正常降权。
+      const single = voices.filter(
+        (v) =>
+          v.form === variantIndex + 1 &&
+          v.category === "special_confused",
+      ).length === 1;
+      decayCommit(decayPool("special_confused"), voice.file, single);
+    }
+    return played;
   }
 
   function stopWalkMotion() {
@@ -1148,9 +1285,9 @@
       clearTimeout(boxSwitchTimer);
       boxSwitchTimer = null;
     }
-    if (returnPollTimer) {
-      clearInterval(returnPollTimer);
-      returnPollTimer = null;
+    if (returnGuardTimer) {
+      clearTimeout(returnGuardTimer);
+      returnGuardTimer = null;
     }
     if (frameFadeTimer) {
       clearTimeout(frameFadeTimer);
@@ -1179,44 +1316,13 @@
       key === "box" ? "walk_left" : null;
     return playFrameAction(key, { moveKey, noAutoMove: true }).then((played) => {
       if (!played) {
+        clearPendingSelection();
         clearActionTimers();
         actionSequence = null;
         return false;
       }
       if (key === "box") scheduleBoxTurn(seq);
       return true;
-    });
-  }
-
-  function watchReturn(seq, finishOnReach) {
-    if (returnPollTimer) {
-      clearInterval(returnPollTimer);
-      returnPollTimer = null;
-    }
-    if (seq.startX === null || !seq.reverseKey) return;
-    const target = seq.startX;
-    const left = (seq.reverseMove || seq.reverseKey) === "walk_left";
-    returnPollTimer = setInterval(() => {
-      const bounds = readWindowBounds();
-      if (!bounds) return;
-      const reached = left ? bounds.x <= target + 1 : bounds.x >= target - 1;
-      if (!reached) return;
-      clearInterval(returnPollTimer);
-      returnPollTimer = null;
-      stopWalkMotion();
-      if (finishOnReach) finishFrameAction();
-    }, 40);
-  }
-
-  function waitForWindowX(targetX) {
-    return new Promise((resolve) => {
-      const poll = setInterval(() => {
-        const bounds = readWindowBounds();
-        if (!bounds || Math.abs(bounds.x - targetX) <= 1) {
-          clearInterval(poll);
-          resolve();
-        }
-      }, 40);
     });
   }
 
@@ -1237,11 +1343,20 @@
       seq.reverseKey = "walk";
       seq.reverseMove = "walk";
       startWalkMotion("walk");
-      watchReturn(seq, false);
+      // 不再轮询等位移：box 视频播完即 ended，统一在 return 分支精确归位。
+      // 挂超时保险，防止 ended 异常缺失时卡在返回段。
+      armReturnGuard(seq);
     }, halfMs);
   }
 
   function finalizeFrameAction() {
+    // 位移动作在精确归位后无需长时间定格最后一帧，缩短切回 Spine 的延迟，
+    // 避免"最后几帧静止"观感；非位移动作保留原过渡时长。
+    const wasDisplacement =
+      activeFrameKey != null && isDisplacementFrameKey(activeFrameKey);
+    const fadeDelay = wasDisplacement ? 50 : 170;
+    // 动作成功播放完成、且不再继续位移：提交本轮的连续降权计数。
+    commitPendingSelection();
     stopWalkMotion();
     clearActionTimers();
     specialActive = false;
@@ -1282,7 +1397,7 @@
         if (idleName) spine.state.setAnimation(0, idleName, true);
         fitSpine();
       }
-    }, 170);
+    }, fadeDelay);
     framePlaying = false;
   }
 
@@ -1316,10 +1431,12 @@
             moveKey: reverseKey,
             mirror: seq.reverseMirror,
             noAutoMove: true,
-            loop: true,
+            // 反向帧非循环：视频播完即 ended，由结束判定收尾，不再轮询等位移。
+            loop: false,
           });
           if (started) {
-            watchReturn(seq, true);
+            // 反向帧已启动，挂上超时保险；ended 正常到达时会清掉它。
+            armReturnGuard(seq);
             return;
           }
         }
@@ -1330,20 +1447,41 @@
     }
 
     if (seq && (seq.phase === "return" || seq.phase === "box-return")) {
-      // 搬箱子视频结束时如果还没完全回到起点，用无动画的最后一段移动补齐。
-      if (seq.phase === "box-return" && seq.startX !== null) {
-        const bounds = readWindowBounds();
-        if (bounds && Math.abs(bounds.x - seq.startX) > 2) {
-          startWalkMotion(bounds.x > seq.startX ? "walk_left" : "walk");
-          await waitForWindowX(seq.startX);
-          stopWalkMotion();
-        }
-      }
-      finalizeFrameAction();
+      finishReturnAndFinalize(seq);
       return;
     }
 
     finalizeFrameAction();
+  }
+
+  // 位移返回段收尾：一次性把窗口精确归位到动作起点的 x，再结束动作。
+  // 正常 ended 与超时保险共用此路径，靠 actionSequence 校验保证只执行一次。
+  function finishReturnAndFinalize(seq) {
+    if (returnGuardTimer) {
+      clearTimeout(returnGuardTimer);
+      returnGuardTimer = null;
+    }
+    // 不依赖坐标轮询，避免"为回到起点而多播几帧静止画面"。
+    if (seq.startX !== null) {
+      stopWalkMotion();
+      const bounds = readWindowBounds();
+      if (bounds && Math.abs(bounds.x - seq.startX) > 1) {
+        bridge.moveWindow(Math.round(seq.startX - bounds.x), 0);
+      }
+    }
+    finalizeFrameAction();
+  }
+
+  // 启动返回段超时保险：反向帧若因异常未触发 ended，到时强制收尾。
+  // 3s ≈ 走路帧 2s 的 1.5 倍，不影响正常结束。
+  function armReturnGuard(seq) {
+    if (returnGuardTimer) clearTimeout(returnGuardTimer);
+    returnGuardTimer = setTimeout(() => {
+      returnGuardTimer = null;
+      // 正常 ended 已 finalize 时 actionSequence 已被清空，此处跳过，避免重复。
+      if (actionSequence !== seq) return;
+      finishReturnAndFinalize(seq);
+    }, RETURN_GUARD_MS);
   }
 
   function stopAllAudio() {
@@ -1359,6 +1497,7 @@
 
   function cancelFrameAction() {
     if (!frameAction) return;
+    clearPendingSelection();
     try {
       frameAction.pause();
     } catch {
@@ -1397,8 +1536,14 @@
   const SPECIAL_CONFUSED_HOLD_MS = 300;
   const DRAG_SPECIAL_TRIGGER_PX = 3;
 
+  // 形态 3（variantIndex=2）没有 confused 帧，以挥手（wave）帧实现特殊疑惑；
+  // 其余形态沿用 confused 帧。
+  function specialConfusedFrameKey() {
+    return variantIndex === 2 ? "wave" : "confused";
+  }
+
   function canPlaySpecialConfused() {
-    return variantIndex !== 2 && Boolean(frameActionsForVariant().confused);
+    return Boolean(frameActionsForVariant()[specialConfusedFrameKey()]);
   }
 
   function isDisplacementFrameKey(key) {
@@ -1421,7 +1566,7 @@
     cancelFrameAction();
     specialActive = true;
     specialLoop = loop === true;
-    playFrameAction("confused", {
+    playFrameAction(specialConfusedFrameKey(), {
       loop: specialLoop,
       noAutoMove: true,
     }).then((played) => {
@@ -1463,7 +1608,10 @@
   }
 
   frameAction.addEventListener("ended", finishFrameAction);
-  frameAction.addEventListener("error", finishFrameAction);
+  frameAction.addEventListener("error", () => {
+    clearPendingSelection();
+    finishFrameAction();
+  });
 
   function randomBetween(min, max) {
     const low = Math.max(1, Number(min) || 1);
@@ -1487,13 +1635,24 @@
 
   function triggerActionAndVoice(mode) {
     if (framePlaying || !spine) return false;
+    clearPendingSelection();
     const actionKey = randomFrameKey(true);
     if (!actionKey) return false;
     const voice = pickVoiceForAction(actionKey, mode);
+    pendingSelection = {
+      actionKey,
+      voiceKey: voice ? voice.file : null,
+      voicePoolId: voice ? pendingVoicePoolId : null,
+      form: variantIndex + 1,
+    };
+    pendingVoicePoolId = null;
     const hideIdleBubble = mode === "idle" && cfg.clickThrough === true;
     if (hideIdleBubble) hideBubble();
     startFrameSequence(actionKey).then((played) => {
-      if (!played) playFallbackSpineAction();
+      if (!played) {
+        clearPendingSelection();
+        playFallbackSpineAction();
+      }
     });
     if (voice) {
       if (!hideIdleBubble) showBubble(voice.text, 10000);
@@ -1592,9 +1751,13 @@
     // 聊天面板打开时窗口向上扩展，模型区域下移，两者不重叠。
     const chatTop = chatOpen ? chatPanelHeightPx : messageAreaHeightPx;
     const availWidth = Math.max(1, w - PET_GUTTER.left - PET_GUTTER.right);
+    // 模型可用高度按当前 petScale 实时推导，恒等于 PET_BASE_HEIGHT × scale，
+    // 不再依赖异步窗口 resize 反推的 h - chatTop（该值在并发 resize 时会错配，
+    // 导致模型被放大）。结果与正常态的 h - gutters - chatTop 完全一致。
+    const modelBoxHeight = desiredWindowSize().height;
     const availHeight = Math.max(
       1,
-      h - PET_GUTTER.top - PET_GUTTER.bottom - chatTop,
+      modelBoxHeight - PET_GUTTER.top - PET_GUTTER.bottom,
     );
     const scale = Math.min(
       (availWidth * MODEL_FIT) / b.width,
@@ -1625,6 +1788,10 @@
       "--ui-scale",
       uiScale.toFixed(3),
     );
+    // 气泡底边对齐角色头顶：用 bottom 定位，气泡高度随文案变化时底边不动。
+    // spineBounds.y 来自当前布局，不受消息区异步状态影响。
+    bubble.style.top = "auto";
+    bubble.style.bottom = `${Math.max(8, h - spineBounds.y + 12 * uiScale)}px`;
     if (!inputEl.value) applyInputHeight();
 
     // 帧动画使用统一的源图像素比例，而不是每个动作按自己的裁切高度缩放；
@@ -1751,7 +1918,7 @@
       Math.min(PET_SCALE_MAX, Number(scaleOverride) || 1),
     );
     const targetHeight = PET_BASE_HEIGHT * scale;
-    return Math.max(160, Math.min(420, Math.round(targetHeight * 0.78)));
+    return Math.max(140, Math.min(420, Math.round(targetHeight * 0.6)));
   }
 
   function bubbleAreaHeightForLayout(scaleOverride = cfg.petScale) {
@@ -3146,6 +3313,7 @@
           } else {
             startSpecialConfused(true);
           }
+          playSpecialConfusedVoice();
         }
       }
     });
